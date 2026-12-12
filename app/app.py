@@ -8,6 +8,7 @@ with a Jinja template. Business rules (seat holds, prices, cancellations)
 are enforced by the database itself (constraints and triggers in
 db/01_schema.sql); the application only reports their errors nicely.
 """
+import datetime
 import functools
 import os
 
@@ -213,19 +214,71 @@ def profile():
 # =====================================================================
 # Public pages: movies and screenings
 # =====================================================================
+SORTS = {"popular": "Most screenings", "title": "Title (A-Z)", "newest": "Newest release",
+         "duration": "Shortest first"}
+
+
+def screening_filters():
+    """Read the screening filters (city, date, format, language) from the URL."""
+    a = request.args
+    date = a.get("date", "")
+    try:
+        datetime.date.fromisoformat(date)
+    except ValueError:
+        date = ""
+    return {"city": a.get("city", ""), "date": date,
+            "format": a.get("format", "") if a.get("format") in FORMATS else "",
+            "language": a.get("language", "") if a.get("language") in LANGUAGES else ""}
+
+
+# the same WHERE conditions are used on the home page and on the movie page
+SCREENING_FILTER_SQL = """
+          s.start_time > now()
+      AND (%(city)s = ''     OR c.city     = %(city)s)
+      AND (%(format)s = ''   OR s.format   = %(format)s)
+      AND (%(language)s = '' OR s.language = %(language)s)
+      AND (%(date)s = ''     OR s.start_time::date = NULLIF(%(date)s, '')::date)"""
+
+
 @app.route("/")
 def index():
-    genre = request.args.get("genre", "")
+    a = request.args
+    params = screening_filters()
+    params.update(q=a.get("q", "").strip(), genre=a.get("genre", ""),
+                  rating=a.get("rating", "") if a.get("rating") in AGE_RATINGS else "")
+    sort = a.get("sort") if a.get("sort") in SORTS else "popular"
+    # a screening filter is active -> show only movies that have a matching screening
+    params["need_screening"] = any(params[k] for k in ("city", "date", "format", "language")) \
+        or a.get("showing") == "1"
+    order_by = {"popular": "upcoming DESC, m.title", "title": "m.title",
+                "newest": "m.release_date DESC, m.title", "duration": "m.duration_min, m.title"}[sort]
     movies = query("""
+        WITH matching AS (                  -- upcoming screenings that pass the filters
+            SELECT s.movie_id, COUNT(*) AS n
+            FROM screening s
+            JOIN hall h   ON h.hall_id   = s.hall_id
+            JOIN cinema c ON c.cinema_id = h.cinema_id
+            WHERE """ + SCREENING_FILTER_SQL + """
+            GROUP BY s.movie_id)
         SELECT m.movie_id, m.title, m.director, m.duration_min, m.age_rating,
                m.genre, m.release_date, (m.poster IS NOT NULL) AS has_poster,
-               (SELECT COUNT(*) FROM screening s
-                 WHERE s.movie_id = m.movie_id AND s.start_time > now()) AS upcoming
+               COALESCE(mt.n, 0) AS upcoming
         FROM movie m
-        WHERE (%s = '' OR m.genre = %s)
-        ORDER BY upcoming DESC, m.title""", (genre, genre))
+        LEFT JOIN matching mt ON mt.movie_id = m.movie_id
+        WHERE (%(q)s = ''      OR m.title ILIKE '%%' || %(q)s || '%%'
+                               OR m.director ILIKE '%%' || %(q)s || '%%')
+          AND (%(genre)s = ''  OR m.genre = %(genre)s)
+          AND (%(rating)s = '' OR m.age_rating = %(rating)s)
+          AND (NOT %(need_screening)s OR mt.n IS NOT NULL)
+        ORDER BY """ + order_by, params)
     genres = query("SELECT DISTINCT genre FROM movie ORDER BY genre")
-    return render_template("index.html", movies=movies, genres=genres, genre=genre)
+    cities = query("SELECT DISTINCT city FROM cinema ORDER BY city")
+    active = any(a.get(k) for k in ("q", "genre", "rating", "city", "date", "format", "language", "showing"))
+    # screening filters are passed on to the movie page, so it lists the same screenings
+    keep = {k: v for k, v in screening_filters().items() if v}
+    return render_template("index.html", movies=movies, genres=genres, cities=cities,
+                           f=a, sort=sort, sorts=SORTS, formats=FORMATS,
+                           ratings=AGE_RATINGS, active=active, keep=keep)
 
 
 @app.route("/movie/<int:movie_id>")
@@ -242,9 +295,10 @@ def movie_detail(movie_id):
         FROM screening s
         JOIN hall h   ON h.hall_id   = s.hall_id
         JOIN cinema c ON c.cinema_id = h.cinema_id
-        WHERE s.movie_id = %s AND s.start_time > now()
-        ORDER BY c.city, s.start_time""", (movie_id,))
-    return render_template("movie.html", movie=movie, screenings=screenings)
+        WHERE s.movie_id = %(movie_id)s AND """ + SCREENING_FILTER_SQL + """
+        ORDER BY c.city, s.start_time""", dict(screening_filters(), movie_id=movie_id))
+    keep = {k: v for k, v in screening_filters().items() if v}
+    return render_template("movie.html", movie=movie, screenings=screenings, keep=keep)
 
 
 PLACEHOLDER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">

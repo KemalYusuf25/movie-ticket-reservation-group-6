@@ -15,6 +15,14 @@
     <p class="lead fs-6">{{ movie.description }}</p>
 
     <h2 class="h5 mt-4 mb-3">Screenings</h2>
+    {% if keep %}
+    <p class="small text-secondary">Filtered:
+      {% if keep.city %}<span class="badge bg-secondary-subtle text-secondary-emphasis">{{ keep.city }}</span>{% endif %}
+      {% if keep.date %}<span class="badge bg-secondary-subtle text-secondary-emphasis">{{ keep.date }}</span>{% endif %}
+      {% if keep.format %}<span class="badge bg-secondary-subtle text-secondary-emphasis">{{ keep.format }}</span>{% endif %}
+      {% if keep.language %}<span class="badge bg-secondary-subtle text-secondary-emphasis">{{ LANGUAGES[keep.language] }}</span>{% endif %}
+      · <a class="text-accent" href="{{ url_for('movie_detail', movie_id=movie.movie_id) }}">show all screenings</a></p>
+    {% endif %}
     {% if screenings %}
     <div class="table-responsive">
       <table class="table align-middle">
@@ -46,7 +54,7 @@
     </div>
     <p class="small text-secondary">Student tickets are 25% cheaper.</p>
     {% else %}
-      <p class="text-secondary">There are no upcoming screenings for this movie yet.</p>
+      <p class="text-secondary">{% if keep %}No upcoming screenings match your filters.{% else %}There are no upcoming screenings for this movie yet.{% endif %}</p>
     {% endif %}
   </div>
 </div>
