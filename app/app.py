@@ -24,7 +24,7 @@ DATABASE_URL = os.environ.get("DATABASE_URL",
                               "postgresql://cinema:cinema123@localhost:5432/cinema")
 
 FORMATS = ["2D", "3D", "IMAX", "4DX"]
-LANGUAGES = {"dubbed": "Dubbed", "subtitled": "Subtitled"}
+LANGUAGES = {"original": "Original", "dubbed": "Dubbed", "subtitled": "Subtitled"}
 AGE_RATINGS = ["G", "7+", "13+", "18+"]
 TICKET_TYPES = {"full": "Full", "student": "Student (-25%)"}
 MAX_SEATS_PER_BOOKING = 10

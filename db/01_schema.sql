@@ -97,7 +97,7 @@ CREATE TABLE screening (
     language       VARCHAR(10)  NOT NULL,
     price          NUMERIC(6,2) NOT NULL,     -- full ticket price
     CONSTRAINT chk_screening_format    CHECK (format IN ('2D', '3D', 'IMAX', '4DX')),
-    CONSTRAINT chk_screening_language  CHECK (language IN ('dubbed', 'subtitled')),
+    CONSTRAINT chk_screening_language  CHECK (language IN ('dubbed', 'subtitled', 'original')),
     CONSTRAINT chk_screening_price     CHECK (price >= 0),
     CONSTRAINT uq_screening_hall_time  UNIQUE (hall_id, start_time),
     CONSTRAINT fk_screening_movie FOREIGN KEY (movie_id)

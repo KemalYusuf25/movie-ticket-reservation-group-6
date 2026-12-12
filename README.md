@@ -35,7 +35,7 @@ New customer accounts can also be created with **Sign up**.
 ## Features
 
 **Customer**
-- Browse movies (filter by genre), see screenings with format (2D/3D/IMAX/4DX) and language (dubbed/subtitled)
+- Browse movies (filter by genre), see screenings with format (2D/3D/IMAX/4DX) and language (original/dubbed/subtitled)
 - Interactive seat map: free / in someone's cart / in your cart / sold
 - Full or student ticket for every seat (student tickets are 25% off)
 - Selected seats are held for **5 minutes**; other users see them as taken. If the
